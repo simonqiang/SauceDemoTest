@@ -4,6 +4,11 @@ TypeScript Playwright tests for [Sauce Demo](https://www.saucedemo.com/).
 
 Uses published Sauce Demo users only. Password is the one printed on the login page (`secret_sauce`). Checkout uses obviously fake data (`Test` / `User` / `00000`). The site does not take a real card.
 
+## Documentation
+
+- [How the test suite works and stays reusable](docs/test-framework.md) explains execution, authentication, fixtures, page objects, isolation, and reports.
+- [Test case reference](docs/test-cases.md) explains all 56 tests individually, including their preparation, actions, assertions, and limits.
+
 ## Setup
 
 ```bash
@@ -23,8 +28,10 @@ npm run test:smoke
 # UI mode
 npm run test:ui
 # or
-npx playwright test --ui
+npx playwright test --ui --headed
 ```
+
+UI mode waits for you to select and run tests. If the saved login state is missing or stale, enable the `setup` project in the UI filter and run `authenticate as standard_user` first.
 
 ### Codegen
 
