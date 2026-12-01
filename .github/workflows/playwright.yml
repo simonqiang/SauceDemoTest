@@ -10,10 +10,6 @@ on:
         type: boolean
         default: false
 
-env:
-  # Map secret to env so job-level `if` can read it (secrets.* cannot be used directly in `if`).
-  SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-
 jobs:
   test:
     timeout-minutes: 60
@@ -51,10 +47,28 @@ jobs:
           path: allure-results/
           retention-days: 14
 
+  # Job-level `if` cannot use `env` or `secrets` contexts (only github/inputs/needs/vars).
+  # Map SONAR_TOKEN into a step env, then expose a needs-compatible output.
+  sonar-gate:
+    name: Check Sonar token
+    runs-on: ubuntu-latest
+    outputs:
+      run_sonar: ${{ steps.gate.outputs.run_sonar }}
+    steps:
+      - id: gate
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -n "$SONAR_TOKEN" ]; then
+            echo "run_sonar=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_sonar=false" >> "$GITHUB_OUTPUT"
+          fi
+
   sonar:
     name: SonarCloud
-    needs: test
-    if: ${{ env.SONAR_TOKEN != '' }}
+    needs: [test, sonar-gate]
+    if: ${{ needs.sonar-gate.outputs.run_sonar == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
