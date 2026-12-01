@@ -85,11 +85,74 @@ test.describe('Checkout', () => {
     await checkoutPage.generatePdf.click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toMatch(/^swag-labs-order-.*\.pdf$/);
+    expect(await download.failure()).toBeNull();
 
     await checkoutPage.backHome.click();
     await expect(inventoryPage.inventoryList).toBeVisible();
     await expect(page).toHaveURL(/inventory\.html/);
     await expect(inventoryPage.cartBadge).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem('cart-contents'))).toBeNull();
+  });
+
+  test('two items show combined totals on overview', async ({
+    inventoryPage,
+    cartPage,
+    checkoutPage,
+    page,
+  }) => {
+    await inventoryPage.addToCart('sauce-labs-backpack');
+    await inventoryPage.addToCart('sauce-labs-bike-light');
+    await expect(inventoryPage.cartBadge).toHaveText('2');
+    expect(await page.evaluate(() => localStorage.getItem('cart-contents'))).toBe('[4,0]');
+
+    await inventoryPage.openCart();
+    await cartPage.checkoutClick();
+    await checkoutPage.fillInformation(FAKE_CHECKOUT);
+    await checkoutPage.continue();
+
+    await expect(checkoutPage.title).toHaveText('Checkout: Overview');
+    await expect(checkoutPage.subtotalLabel).toHaveText('Item total: $39.98');
+    await expect(checkoutPage.taxLabel).toHaveText('Tax: $3.20');
+    await expect(checkoutPage.totalLabel).toHaveText('Total: $43.18');
+  });
+
+  test('Cancel on step one returns to cart with items kept', async ({
+    inventoryPage,
+    cartPage,
+    checkoutPage,
+    page,
+  }) => {
+    await inventoryPage.addToCart('sauce-labs-backpack');
+    await inventoryPage.addToCart('sauce-labs-bike-light');
+    await inventoryPage.openCart();
+    await cartPage.checkoutClick();
+    await expect(checkoutPage.title).toHaveText('Checkout: Your Information');
+
+    await checkoutPage.cancel();
+    await expect(page).toHaveURL(/cart\.html/);
+    await expect(cartPage.title).toHaveText('Your Cart');
+    await expect(cartPage.inventoryItems).toHaveCount(2);
+    expect(await page.evaluate(() => localStorage.getItem('cart-contents'))).toBe('[4,0]');
+  });
+
+  test('Cancel on overview returns to inventory and keeps cart', async ({
+    inventoryPage,
+    cartPage,
+    checkoutPage,
+    page,
+  }) => {
+    await inventoryPage.addToCart('sauce-labs-backpack');
+    await inventoryPage.addToCart('sauce-labs-bike-light');
+    await inventoryPage.openCart();
+    await cartPage.checkoutClick();
+    await checkoutPage.fillInformation(FAKE_CHECKOUT);
+    await checkoutPage.continue();
+    await expect(checkoutPage.title).toHaveText('Checkout: Overview');
+
+    await checkoutPage.cancel();
+    await expect(page).toHaveURL(/inventory\.html/);
+    await expect(inventoryPage.title).toHaveText('Products');
+    await expect(inventoryPage.cartBadge).toHaveText('2');
+    expect(await page.evaluate(() => localStorage.getItem('cart-contents'))).toBe('[4,0]');
   });
 });

@@ -33,6 +33,26 @@ test.describe('Inventory', () => {
     expect(hiloNums).toEqual([...hiloNums].sort((a, b) => b - a));
   });
 
+  test('sort is not kept after opening a product and going back', async ({
+    inventoryPage,
+    productPage,
+  }) => {
+    const az = await inventoryPage.productNames();
+    await inventoryPage.sortBy('za');
+    await expect(inventoryPage.activeOption).toHaveText('Name (Z to A)');
+
+    await inventoryPage.titleLink(4).click();
+    await expect(productPage.backToProducts).toBeVisible();
+    await productPage.back();
+    await expect(inventoryPage.inventoryList).toBeVisible();
+
+    await expect(inventoryPage.activeOption).toHaveText('Name (A to Z)');
+    await expect(inventoryPage.sortSelect).toHaveValue('az');
+    await expect(await inventoryPage.productNames()).toEqual(
+      [...az].sort((a, b) => a.localeCompare(b)),
+    );
+  });
+
   test('add and remove backpack updates cart badge @smoke', async ({ inventoryPage }) => {
     await expect(inventoryPage.cartBadge).toHaveCount(0);
     await inventoryPage.addToCart('sauce-labs-backpack');
@@ -44,10 +64,23 @@ test.describe('Inventory', () => {
     await expect(inventoryPage.cartBadge).toHaveCount(0);
   });
 
-  test('logout returns to login', async ({ inventoryPage, loginPage, page }) => {
+  test('logout returns to login and clears session cookie', async ({
+    inventoryPage,
+    loginPage,
+    page,
+    context,
+  }) => {
+    expect(
+      (await context.cookies()).some((c) => c.name === 'session-username'),
+    ).toBe(true);
+
     await inventoryPage.logout();
     await expect(loginPage.loginButton).toBeVisible();
     await expect(page).toHaveURL(/\/$/);
+    expect(
+      (await context.cookies()).some((c) => c.name === 'session-username'),
+    ).toBe(false);
+    expect(await page.evaluate(() => document.cookie)).not.toContain('session-username');
   });
 
   test('burger menu All Items, About href, and Reset App State', async ({

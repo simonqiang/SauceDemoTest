@@ -21,9 +21,19 @@ test.describe('error_user observed broken behavior', () => {
     await expect(await inventoryPage.productNames()).toEqual(before);
   });
 
-  test('add fails for bolt, fleece, and red tee', async ({ inventoryPage }) => {
-    await inventoryPage.addToCart('sauce-labs-backpack');
-    await expect(inventoryPage.removeButton('sauce-labs-backpack')).toBeVisible();
+  test('add fails for bolt, fleece, and red tee; bike light and onesie work', async ({
+    inventoryPage,
+    page,
+  }) => {
+    await page.evaluate(() => localStorage.removeItem('cart-contents'));
+    await inventoryPage.goto();
+
+    await inventoryPage.addToCart('sauce-labs-bike-light');
+    await expect(inventoryPage.removeButton('sauce-labs-bike-light')).toBeVisible();
+    await inventoryPage.addToCart('sauce-labs-onesie');
+    await expect(inventoryPage.removeButton('sauce-labs-onesie')).toBeVisible();
+    await expect(inventoryPage.cartBadge).toHaveText('2');
+    expect(await page.evaluate(() => localStorage.getItem('cart-contents'))).toBe('[0,2]');
 
     await inventoryPage.addToCart('sauce-labs-bolt-t-shirt');
     await expect(inventoryPage.addToCartButton('sauce-labs-bolt-t-shirt')).toBeVisible();
@@ -33,6 +43,7 @@ test.describe('error_user observed broken behavior', () => {
 
     await inventoryPage.addToCart('test.allthethings()-t-shirt-(red)');
     await expect(inventoryPage.addToCartButton('test.allthethings()-t-shirt-(red)')).toBeVisible();
+    await expect(inventoryPage.cartBadge).toHaveText('2');
   });
 
   test('inventory Remove fails and button stays Remove', async ({ inventoryPage, page }) => {

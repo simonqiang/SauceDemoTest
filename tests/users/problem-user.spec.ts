@@ -128,8 +128,9 @@ test.describe('problem_user observed broken behavior', () => {
     await cartPage.checkoutClick();
 
     await checkoutPage.firstName.fill('Test');
-    await checkoutPage.lastName.fill('User');
-    // Observed: typing last name overwrites first name with last typed char; last name stays empty.
+    // Typing into Last Name overwrites First Name with the last character; Last Name stays empty.
+    await checkoutPage.lastName.pressSequentially('User');
+    await expect(checkoutPage.firstName).toHaveValue('r');
     await expect(checkoutPage.lastName).toHaveValue('');
     await checkoutPage.postalCode.fill('00000');
     await checkoutPage.continue();
