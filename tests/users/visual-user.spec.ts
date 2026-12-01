@@ -9,6 +9,7 @@ test.describe('visual_user observed broken behavior', () => {
   test('inventory prices and layout are broken; checkout uses real price', async ({
     loginPage,
     inventoryPage,
+    productPage,
     cartPage,
     checkoutPage,
     page,
@@ -20,11 +21,26 @@ test.describe('visual_user observed broken behavior', () => {
 
     const prices = await inventoryPage.productPrices();
     expect(prices).toHaveLength(6);
-    // Compare by slot against catalog A–Z prices — at least one item is wrong.
-    expect(prices.some((price, i) => price !== CATALOG_AZ[i])).toBe(true);
+    expect(prices).not.toEqual([...CATALOG_AZ]);
 
-    // Backpack image is the dog 404 for visual_user.
+    await inventoryPage.goto();
+    await expect(inventoryPage.inventoryList).toBeVisible();
+    const pricesAfterGoto = await inventoryPage.productPrices();
+    expect(pricesAfterGoto).not.toEqual(prices);
+    expect(pricesAfterGoto).not.toEqual([...CATALOG_AZ]);
+
+    // Backpack image is the dog 404 on inventory for visual_user.
     await expect(inventoryPage.itemImage('sauce-labs-backpack')).toHaveAttribute('src', /sl-404/);
+
+    // Direct detail shows the real backpack image (not sl-404).
+    await productPage.goto(4);
+    await expect(productPage.backToProducts).toBeVisible();
+    await expect(productPage.name).toHaveText('Sauce Labs Backpack');
+    await expect(productPage.price).toHaveText('$29.99');
+    await expect(productPage.itemImage('sauce-labs-backpack')).not.toHaveAttribute('src', /sl-404/);
+
+    await inventoryPage.goto();
+    await expect(inventoryPage.inventoryList).toBeVisible();
 
     // Layout classes (DOM, not screenshots).
     const names = page.getByTestId('inventory-item-name');

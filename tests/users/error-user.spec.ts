@@ -21,6 +21,14 @@ test.describe('error_user observed broken behavior', () => {
     await expect(await inventoryPage.productNames()).toEqual(before);
   });
 
+  test('inventory images are not the 404 dog asset', async ({ inventoryPage }) => {
+    const images = inventoryPage.page.locator('[data-test^="inventory-item-"][data-test$="-img"]');
+    await expect(images).toHaveCount(6);
+    for (const img of await images.all()) {
+      await expect(img).not.toHaveAttribute('src', /sl-404/);
+    }
+  });
+
   test('add fails for bolt, fleece, and red tee; bike light and onesie work', async ({
     inventoryPage,
     page,
@@ -127,9 +135,26 @@ test.describe('error_user observed broken behavior', () => {
     await checkoutPage.continue();
 
     await expect(checkoutPage.title).toHaveText('Checkout: Overview');
+    await expect(checkoutPage.subtotalLabel).toHaveText('Item total: $29.99');
+    await expect(checkoutPage.taxLabel).toHaveText('Tax: $2.40');
+    await expect(checkoutPage.totalLabel).toHaveText('Total: $32.39');
     await checkoutPage.finish();
     // Finish is a no-op — stays on step two.
     await expect(page).toHaveURL(/checkout-step-two\.html/);
     await expect(checkoutPage.title).toHaveText('Checkout: Overview');
+  });
+
+  test('logout returns to login and clears session cookie', async ({
+    inventoryPage,
+    loginPage,
+    page,
+    context,
+  }) => {
+    expect((await context.cookies()).some((c) => c.name === 'session-username')).toBe(true);
+    await inventoryPage.logout();
+    await expect(loginPage.loginButton).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    expect((await context.cookies()).some((c) => c.name === 'session-username')).toBe(false);
+    expect(await page.evaluate(() => document.cookie)).not.toContain('session-username');
   });
 });

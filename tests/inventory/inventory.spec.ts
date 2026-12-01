@@ -117,4 +117,16 @@ test.describe('Inventory', () => {
     await expect(inventoryPage.addToCartButton('sauce-labs-backpack')).toHaveCount(0);
     await expect(inventoryPage.resetLink).toBeVisible();
   });
+
+  test('footer social links expose Sauce Labs hrefs', async ({ page }) => {
+    await expect(page.getByTestId('social-x')).toHaveAttribute('href', 'https://x.com/saucelabs');
+    await expect(page.getByTestId('social-facebook')).toHaveAttribute(
+      'href',
+      'https://www.facebook.com/saucelabs',
+    );
+    await expect(page.getByTestId('social-linkedin')).toHaveAttribute(
+      'href',
+      'https://www.linkedin.com/company/sauce-labs/',
+    );
+  });
 });

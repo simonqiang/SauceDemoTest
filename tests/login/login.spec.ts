@@ -78,4 +78,28 @@ test.describe('Login', () => {
       "Epic sadface: You can only access '/inventory.html' when you are logged in.",
     );
   });
+
+  test('logged-out user is redirected from cart, checkout, and item routes', async ({
+    page,
+    loginPage,
+    inventoryPage,
+  }) => {
+    const cases: Array<{ path: string; accessPath: string }> = [
+      { path: '/cart.html', accessPath: '/cart.html' },
+      { path: '/checkout-step-one.html', accessPath: '/checkout-step-one.html' },
+      { path: '/checkout-step-two.html', accessPath: '/checkout-step-two.html' },
+      { path: '/checkout-complete.html', accessPath: '/checkout-complete.html' },
+      // Query string is stripped from the access path in the error message.
+      { path: '/inventory-item.html?id=4', accessPath: '/inventory-item.html' },
+    ];
+
+    for (const { path, accessPath } of cases) {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/$/);
+      await expect(loginPage.error).toHaveText(
+        `Epic sadface: You can only access '${accessPath}' when you are logged in.`,
+      );
+      await expect(inventoryPage.inventoryList).toHaveCount(0);
+    }
+  });
 });

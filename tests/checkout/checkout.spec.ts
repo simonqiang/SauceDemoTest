@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import { test, expect } from '../../fixtures/test';
 import { FAKE_CHECKOUT } from '../../pages/CheckoutPage';
 
@@ -84,8 +85,13 @@ test.describe('Checkout', () => {
     const downloadPromise = page.waitForEvent('download');
     await checkoutPage.generatePdf.click();
     const download = await downloadPromise;
-    expect(download.suggestedFilename()).toMatch(/^swag-labs-order-.*\.pdf$/);
+    const filename = download.suggestedFilename();
+    expect(filename).toMatch(/^swag-labs-order-.*\.pdf$/);
     expect(await download.failure()).toBeNull();
+    const pdfPath = test.info().outputPath(filename);
+    await download.saveAs(pdfPath);
+    const stat = await fs.stat(pdfPath);
+    expect(stat.size).toBeGreaterThan(0);
 
     await checkoutPage.backHome.click();
     await expect(inventoryPage.inventoryList).toBeVisible();

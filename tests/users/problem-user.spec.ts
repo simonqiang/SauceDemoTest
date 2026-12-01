@@ -118,6 +118,41 @@ test.describe('problem_user observed broken behavior', () => {
     expect(await page.evaluate(() => localStorage.getItem('cart-contents'))).toBeNull();
   });
 
+  test('direct detail for backpack shows correct image (not inventory 404)', async ({
+    productPage,
+  }) => {
+    // Use goto(id), not title click — title link id 4 still opens id 5 for problem_user.
+    await productPage.goto(4);
+    await expect(productPage.backToProducts).toBeVisible();
+    await expect(productPage.name).toHaveText('Sauce Labs Backpack');
+    await expect(productPage.price).toHaveText('$29.99');
+    await expect(productPage.itemImage('sauce-labs-backpack')).not.toHaveAttribute(
+      'src',
+      /sl-404/,
+    );
+  });
+
+  test('cart page shows backpack and Remove clears cart', async ({
+    inventoryPage,
+    cartPage,
+    page,
+  }) => {
+    await page.evaluate(() => localStorage.setItem('cart-contents', '[4]'));
+    await inventoryPage.goto();
+    await inventoryPage.openCart();
+
+    await expect(cartPage.title).toHaveText('Your Cart');
+    await expect(cartPage.itemName('Sauce Labs Backpack')).toBeVisible();
+    await expect(cartPage.inventoryItems).toHaveCount(1);
+    await expect(cartPage.inventoryItems.getByTestId('inventory-item-price')).toHaveText('$29.99');
+    await expect(cartPage.checkout).toBeVisible();
+
+    await cartPage.removeItem('sauce-labs-backpack');
+    await expect(cartPage.inventoryItems).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('cart-contents'))).toBe('[]');
+    await expect(inventoryPage.cartBadge).toHaveCount(0);
+  });
+
   test('checkout cannot complete because last name overwrites first name', async ({
     inventoryPage,
     cartPage,
