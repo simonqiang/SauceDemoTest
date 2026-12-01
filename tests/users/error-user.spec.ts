@@ -35,6 +35,69 @@ test.describe('error_user observed broken behavior', () => {
     await expect(inventoryPage.addToCartButton('test.allthethings()-t-shirt-(red)')).toBeVisible();
   });
 
+  test('inventory Remove fails and button stays Remove', async ({ inventoryPage, page }) => {
+    await page.evaluate(() => localStorage.removeItem('cart-contents'));
+    await inventoryPage.goto();
+    await inventoryPage.addToCart('sauce-labs-backpack');
+    await expect(inventoryPage.removeButton('sauce-labs-backpack')).toBeVisible();
+    await expect(inventoryPage.cartBadge).toHaveText('1');
+
+    await inventoryPage.removeFromCart('sauce-labs-backpack');
+    // Live 2026-12-01: Remove fails; button stays Remove, badge/storage unchanged.
+    await expect(inventoryPage.removeButton('sauce-labs-backpack')).toBeVisible();
+    await expect(inventoryPage.addToCartButton('sauce-labs-backpack')).toHaveCount(0);
+    await expect(inventoryPage.cartBadge).toHaveText('1');
+    expect(await page.evaluate(() => localStorage.getItem('cart-contents'))).toBe('[4]');
+  });
+
+  test('detail page Add fails for bolt', async ({ inventoryPage, productPage, page }) => {
+    await page.evaluate(() => localStorage.removeItem('cart-contents'));
+    await inventoryPage.goto();
+    await productPage.goto(1);
+    await expect(productPage.backToProducts).toBeVisible();
+    await expect(productPage.name).toHaveText('Sauce Labs Bolt T-Shirt');
+
+    await productPage.addToCartClick();
+    await expect(productPage.addToCart).toBeVisible();
+    await expect(productPage.remove).toHaveCount(0);
+    await expect(inventoryPage.cartBadge).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('cart-contents'))).toBeNull();
+  });
+
+  test('last name stays empty but Continue still reaches overview', async ({
+    page,
+    inventoryPage,
+    cartPage,
+    checkoutPage,
+  }) => {
+    await page.evaluate(() => localStorage.setItem('cart-contents', '[4]'));
+    await inventoryPage.goto();
+    await inventoryPage.openCart();
+    await cartPage.checkoutClick();
+
+    await checkoutPage.firstName.fill('Test');
+    await checkoutPage.lastName.fill('User');
+    await expect(checkoutPage.lastName).toHaveValue('');
+    await expect(checkoutPage.firstName).toHaveValue('Test');
+    await checkoutPage.postalCode.fill('00000');
+    await checkoutPage.continue();
+
+    await expect(page).toHaveURL(/checkout-step-two\.html/);
+    await expect(checkoutPage.title).toHaveText('Checkout: Overview');
+  });
+
+  test('cart page Remove works', async ({ inventoryPage, cartPage, page }) => {
+    await page.evaluate(() => localStorage.setItem('cart-contents', '[4]'));
+    await inventoryPage.goto();
+    await inventoryPage.openCart();
+    await expect(cartPage.itemName('Sauce Labs Backpack')).toBeVisible();
+    await expect(cartPage.inventoryItems).toHaveCount(1);
+
+    await cartPage.removeItem('sauce-labs-backpack');
+    await expect(cartPage.inventoryItems).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('cart-contents'))).toBe('[]');
+  });
+
   test('finish does nothing on overview (checkout stuck)', async ({
     page,
     inventoryPage,

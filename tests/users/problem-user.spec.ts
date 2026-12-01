@@ -65,6 +65,59 @@ test.describe('problem_user observed broken behavior', () => {
     await expect(productPage.name).toHaveText('ITEM NOT FOUND');
   });
 
+  test('remaining title links open id+1 (bike/bolt/onesie/red tee)', async ({
+    inventoryPage,
+    productPage,
+    page,
+  }) => {
+    const cases: Array<{ fromId: number; toId: number; expectedName: string }> = [
+      { fromId: 0, toId: 1, expectedName: 'Sauce Labs Bolt T-Shirt' },
+      { fromId: 1, toId: 2, expectedName: 'Sauce Labs Onesie' },
+      { fromId: 2, toId: 3, expectedName: 'Test.allTheThings() T-Shirt (Red)' },
+      { fromId: 3, toId: 4, expectedName: 'Sauce Labs Backpack' },
+    ];
+
+    for (const { fromId, toId, expectedName } of cases) {
+      await inventoryPage.goto();
+      await expect(inventoryPage.inventoryList).toBeVisible();
+      await inventoryPage.titleLink(fromId).click();
+      await expect(page).toHaveURL(new RegExp(`inventory-item\\.html\\?id=${toId}`));
+      await expect(productPage.backToProducts).toBeVisible();
+      await expect(productPage.name).toHaveCount(1);
+      await expect(productPage.name).toHaveText(expectedName);
+    }
+  });
+
+  test('inventory Remove does nothing', async ({ inventoryPage, page }) => {
+    await page.evaluate(() => localStorage.removeItem('cart-contents'));
+    await inventoryPage.goto();
+    await inventoryPage.addToCart('sauce-labs-backpack');
+    await expect(inventoryPage.removeButton('sauce-labs-backpack')).toBeVisible();
+    await expect(inventoryPage.cartBadge).toHaveText('1');
+
+    await inventoryPage.removeFromCart('sauce-labs-backpack');
+    // Remove is a no-op: button stays Remove, badge and storage unchanged.
+    await expect(inventoryPage.removeButton('sauce-labs-backpack')).toBeVisible();
+    await expect(inventoryPage.addToCartButton('sauce-labs-backpack')).toHaveCount(0);
+    await expect(inventoryPage.cartBadge).toHaveText('1');
+    expect(await page.evaluate(() => localStorage.getItem('cart-contents'))).toBe('[4]');
+  });
+
+  test('detail page Add does nothing for bolt', async ({ inventoryPage, productPage, page }) => {
+    await page.evaluate(() => localStorage.removeItem('cart-contents'));
+    await inventoryPage.goto();
+    await productPage.goto(1); // Sauce Labs Bolt T-Shirt
+    await expect(productPage.backToProducts).toBeVisible();
+    await expect(productPage.name).toHaveText('Sauce Labs Bolt T-Shirt');
+    await expect(productPage.addToCart).toBeVisible();
+
+    await productPage.addToCartClick();
+    await expect(productPage.addToCart).toBeVisible();
+    await expect(productPage.remove).toHaveCount(0);
+    await expect(inventoryPage.cartBadge).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('cart-contents'))).toBeNull();
+  });
+
   test('checkout cannot complete because last name overwrites first name', async ({
     inventoryPage,
     cartPage,

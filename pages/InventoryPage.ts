@@ -17,9 +17,11 @@ export class InventoryPage {
   readonly cartLink: Locator;
   readonly cartBadge: Locator;
   readonly menuButton: Locator;
+  readonly menuCloseButton: Locator;
   readonly logoutLink: Locator;
   readonly resetLink: Locator;
   readonly inventorySidebarLink: Locator;
+  readonly aboutLink: Locator;
 
   constructor(public readonly page: Page) {
     this.title = page.getByTestId('title');
@@ -29,10 +31,13 @@ export class InventoryPage {
     this.activeOption = page.getByTestId('active-option');
     this.cartLink = page.getByTestId('shopping-cart-link');
     this.cartBadge = page.getByTestId('shopping-cart-badge');
+    // data-test open-menu/close-menu sit on IMG elements; click the real buttons.
     this.menuButton = page.locator('#react-burger-menu-btn');
+    this.menuCloseButton = page.locator('#react-burger-cross-btn');
     this.logoutLink = page.getByTestId('logout-sidebar-link');
     this.resetLink = page.getByTestId('reset-sidebar-link');
     this.inventorySidebarLink = page.getByTestId('inventory-sidebar-link');
+    this.aboutLink = page.getByTestId('about-sidebar-link');
   }
 
   async goto(): Promise<void> {
@@ -77,6 +82,10 @@ export class InventoryPage {
 
   async openMenu(): Promise<void> {
     await this.menuButton.click();
+  }
+
+  async closeMenu(): Promise<void> {
+    await this.menuCloseButton.click();
   }
 
   async logout(): Promise<void> {

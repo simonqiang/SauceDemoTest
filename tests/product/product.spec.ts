@@ -36,4 +36,31 @@ test.describe('Product detail', () => {
     await expect(productPage.price).toHaveText('$√-1');
     await expect(productPage.addToCart).toBeVisible();
   });
+
+  test('detail add/remove toggles generic button and cart badge', async ({
+    inventoryPage,
+    productPage,
+    page,
+  }) => {
+    await inventoryPage.goto();
+    await page.evaluate(() => localStorage.removeItem('cart-contents'));
+    await inventoryPage.goto();
+
+    await inventoryPage.titleLink(4).click();
+    await expect(page).toHaveURL(/inventory-item\.html\?id=4/);
+    await expect(productPage.backToProducts).toBeVisible();
+    await expect(productPage.addToCart).toBeVisible();
+    await expect(inventoryPage.cartBadge).toHaveCount(0);
+
+    // Detail uses generic data-test values (no product slug).
+    await productPage.addToCartClick();
+    await expect(productPage.remove).toBeVisible();
+    await expect(productPage.addToCart).toHaveCount(0);
+    await expect(inventoryPage.cartBadge).toHaveText('1');
+
+    await productPage.removeClick();
+    await expect(productPage.addToCart).toBeVisible();
+    await expect(productPage.remove).toHaveCount(0);
+    await expect(inventoryPage.cartBadge).toHaveCount(0);
+  });
 });

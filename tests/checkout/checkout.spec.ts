@@ -63,4 +63,33 @@ test.describe('Checkout', () => {
     await expect(page).toHaveURL(/cart\.html/);
     await expect(cartPage.title).toHaveText('Your Cart');
   });
+
+  test('complete page clears cart storage, Back Home, and PDF download', async ({
+    inventoryPage,
+    cartPage,
+    checkoutPage,
+    page,
+  }) => {
+    await inventoryPage.addToCart('sauce-labs-backpack');
+    await inventoryPage.openCart();
+    await cartPage.checkoutClick();
+    await checkoutPage.fillInformation(FAKE_CHECKOUT);
+    await checkoutPage.continue();
+    await checkoutPage.finish();
+    await expect(checkoutPage.completeHeader).toHaveText('Thank you for your order!');
+
+    await expect(inventoryPage.cartBadge).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('cart-contents'))).toBeNull();
+
+    const downloadPromise = page.waitForEvent('download');
+    await checkoutPage.generatePdf.click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/^swag-labs-order-.*\.pdf$/);
+
+    await checkoutPage.backHome.click();
+    await expect(inventoryPage.inventoryList).toBeVisible();
+    await expect(page).toHaveURL(/inventory\.html/);
+    await expect(inventoryPage.cartBadge).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('cart-contents'))).toBeNull();
+  });
 });

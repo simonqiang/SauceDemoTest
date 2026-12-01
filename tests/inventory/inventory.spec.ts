@@ -49,4 +49,39 @@ test.describe('Inventory', () => {
     await expect(loginPage.loginButton).toBeVisible();
     await expect(page).toHaveURL(/\/$/);
   });
+
+  test('burger menu All Items, About href, and Reset App State', async ({
+    inventoryPage,
+    productPage,
+    page,
+  }) => {
+    await page.evaluate(() => localStorage.removeItem('cart-contents'));
+    await inventoryPage.goto();
+
+    // All Items from a product detail returns to inventory.
+    await inventoryPage.titleLink(4).click();
+    await expect(productPage.backToProducts).toBeVisible();
+    await inventoryPage.openMenu();
+    await inventoryPage.inventorySidebarLink.click();
+    await expect(inventoryPage.inventoryList).toBeVisible();
+    await expect(page).toHaveURL(/inventory\.html/);
+
+    // About: assert href only — do not navigate off-site.
+    await inventoryPage.openMenu();
+    await expect(inventoryPage.aboutLink).toHaveAttribute('href', 'https://saucelabs.com/');
+    await inventoryPage.closeMenu();
+
+    // Reset clears storage + badge but leaves a stale Remove button; menu stays open.
+    await inventoryPage.addToCart('sauce-labs-backpack');
+    await expect(inventoryPage.removeButton('sauce-labs-backpack')).toBeVisible();
+    await expect(inventoryPage.cartBadge).toHaveText('1');
+    await inventoryPage.openMenu();
+    await inventoryPage.resetLink.click();
+
+    expect(await page.evaluate(() => localStorage.getItem('cart-contents'))).toBeNull();
+    await expect(inventoryPage.cartBadge).toHaveCount(0);
+    await expect(inventoryPage.removeButton('sauce-labs-backpack')).toBeVisible();
+    await expect(inventoryPage.addToCartButton('sauce-labs-backpack')).toHaveCount(0);
+    await expect(inventoryPage.resetLink).toBeVisible();
+  });
 });
