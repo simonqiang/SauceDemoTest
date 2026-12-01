@@ -1,0 +1,95 @@
+name: Playwright Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_docker:
+        description: 'Also run the optional Docker test job'
+        type: boolean
+        default: false
+
+jobs:
+  test:
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright tests
+        run: npx playwright test
+
+      - name: Upload Playwright HTML report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+
+      - name: Upload Allure results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-results
+          path: allure-results/
+          retention-days: 14
+
+  # Job-level `if` cannot use `env` or `secrets` contexts (only github/inputs/needs/vars).
+  # Map SONAR_TOKEN into a step env, then expose a needs-compatible output.
+  sonar-gate:
+    name: Check Sonar token
+    runs-on: ubuntu-latest
+    outputs:
+      run_sonar: ${{ steps.gate.outputs.run_sonar }}
+    steps:
+      - id: gate
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -n "$SONAR_TOKEN" ]; then
+            echo "run_sonar=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_sonar=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  sonar:
+    name: SonarCloud
+    needs: [test, sonar-gate]
+    if: ${{ needs.sonar-gate.outputs.run_sonar == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: SonarCloud Scan
+        uses: SonarSource/sonarcloud-github-action@v3
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        # Owner must create the SonarCloud project and add SONAR_TOKEN as a GitHub Actions secret.
+        # Configure sonar.organization in sonar-project.properties for your SonarCloud org.
+        # Do not invent a token or organization in this repository.
+
+  docker:
+    name: Docker (optional)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_docker }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t saucedemo-playwright .
+      - name: Run tests in container
+        run: docker compose run --rm tests
