@@ -34,10 +34,15 @@ test.describe('visual_user observed broken behavior', () => {
 
     await page.evaluate(() => localStorage.setItem('cart-contents', '[4]'));
     await inventoryPage.goto();
+    await expect(inventoryPage.cartBadge).toHaveText('1');
     await inventoryPage.openCart();
+    // Wait for cart route — inventory also exposes inventory-item-name/price (visual_user random $.
+    await expect(page).toHaveURL(/cart\.html/);
+    await expect(cartPage.title).toHaveText('Your Cart');
+    await expect(cartPage.inventoryItems).toHaveCount(1);
     await expect(cartPage.itemName('Sauce Labs Backpack')).toBeVisible();
-    // Cart / checkout show the real price.
-    await expect(page.getByTestId('inventory-item-price')).toHaveText('$29.99');
+    // Cart / checkout show the real price (not the randomized inventory prices).
+    await expect(cartPage.inventoryItems.getByTestId('inventory-item-price')).toHaveText('$29.99');
 
     await cartPage.checkoutClick();
     await checkoutPage.fillInformation();
