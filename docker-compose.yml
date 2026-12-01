@@ -1,0 +1,11 @@
+services:
+  tests:
+    build: .
+    image: saucedemo-playwright
+    environment:
+      - CI=1
+      - BASE_URL=https://www.saucedemo.com
+    volumes:
+      - ./playwright-report:/work/playwright-report
+      - ./allure-results:/work/allure-results
+      - ./test-results:/work/test-results

@@ -1,0 +1,85 @@
+import { test, expect } from '../../fixtures/test';
+
+test.use({ storageState: { cookies: [], origins: [] } });
+
+test.describe('problem_user observed broken behavior', () => {
+  test.beforeEach(async ({ loginPage, inventoryPage }) => {
+    await loginPage.goto();
+    await loginPage.login('problem_user');
+    await expect(inventoryPage.inventoryList).toBeVisible();
+  });
+
+  test('inventory images all resolve to the 404 dog asset', async ({ inventoryPage }) => {
+    const images = inventoryPage.page.locator('[data-test^="inventory-item-"][data-test$="-img"]');
+    await expect(images).toHaveCount(6);
+    for (const img of await images.all()) {
+      await expect(img).toHaveAttribute('src', /sl-404/);
+    }
+  });
+
+  test('sort select snaps back to A–Z without changing order', async ({ inventoryPage }) => {
+    const before = await inventoryPage.productNames();
+    await inventoryPage.sortBy('za');
+    await expect(inventoryPage.activeOption).toHaveText('Name (A to Z)');
+    await expect(await inventoryPage.productNames()).toEqual(before);
+  });
+
+  test('add works only for backpack, bike light, and onesie', async ({ inventoryPage }) => {
+    await inventoryPage.addToCart('sauce-labs-backpack');
+    await expect(inventoryPage.removeButton('sauce-labs-backpack')).toBeVisible();
+
+    await inventoryPage.addToCart('sauce-labs-bike-light');
+    await expect(inventoryPage.removeButton('sauce-labs-bike-light')).toBeVisible();
+
+    await inventoryPage.addToCart('sauce-labs-onesie');
+    await expect(inventoryPage.removeButton('sauce-labs-onesie')).toBeVisible();
+    await expect(inventoryPage.cartBadge).toHaveText('3');
+
+    // These adds do nothing for problem_user.
+    await inventoryPage.addToCart('sauce-labs-bolt-t-shirt');
+    await expect(inventoryPage.addToCartButton('sauce-labs-bolt-t-shirt')).toBeVisible();
+
+    await inventoryPage.addToCart('sauce-labs-fleece-jacket');
+    await expect(inventoryPage.addToCartButton('sauce-labs-fleece-jacket')).toBeVisible();
+
+    await inventoryPage.addToCart('test.allthethings()-t-shirt-(red)');
+    await expect(inventoryPage.addToCartButton('test.allthethings()-t-shirt-(red)')).toBeVisible();
+    await expect(inventoryPage.cartBadge).toHaveText('3');
+  });
+
+  test('product title links open id+1 (wrong product)', async ({ inventoryPage, productPage, page }) => {
+    // Backpack (id 4) → Fleece Jacket (id 5)
+    await inventoryPage.titleLink(4).click();
+    await expect(page).toHaveURL(/inventory-item\.html\?id=5/);
+    await expect(productPage.backToProducts).toBeVisible();
+    await expect(productPage.name).toHaveCount(1);
+    await expect(productPage.name).toHaveText('Sauce Labs Fleece Jacket');
+    await productPage.back();
+    await expect(inventoryPage.inventoryList).toBeVisible();
+
+    // Fleece Jacket (id 5) → id 6 ITEM NOT FOUND
+    await inventoryPage.titleLink(5).click();
+    await expect(page).toHaveURL(/inventory-item\.html\?id=6/);
+    await expect(productPage.backToProducts).toBeVisible();
+    await expect(productPage.name).toHaveCount(1);
+    await expect(productPage.name).toHaveText('ITEM NOT FOUND');
+  });
+
+  test('checkout cannot complete because last name overwrites first name', async ({
+    inventoryPage,
+    cartPage,
+    checkoutPage,
+  }) => {
+    await inventoryPage.openCart();
+    // May already have items from earlier cart LS of this session; ensure at least checkout reachable.
+    await cartPage.checkoutClick();
+
+    await checkoutPage.firstName.fill('Test');
+    await checkoutPage.lastName.fill('User');
+    // Observed: typing last name overwrites first name with last typed char; last name stays empty.
+    await expect(checkoutPage.lastName).toHaveValue('');
+    await checkoutPage.postalCode.fill('00000');
+    await checkoutPage.continue();
+    await expect(checkoutPage.error).toHaveText('Error: Last Name is required');
+  });
+});
